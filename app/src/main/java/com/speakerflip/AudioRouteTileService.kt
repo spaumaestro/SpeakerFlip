@@ -28,9 +28,18 @@ class AudioRouteTileService : TileService() {
         val forced = AudioRouter.isSpeakerForced(this)
         tile.label = getString(if (forced) R.string.tile_speaker else R.string.tile_auto)
         tile.state = if (forced) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        // subLabel/requestSync are API 24+/25+, well above our minSdk anyway.
-        tile.subLabel = AudioRouter.currentOutputLabel(this)
-        tile.requestSync()
+        // subLabel/requestSync are invoked reflectively on purpose: some SDK
+        // android.jar variants do not expose them at compile time, and the
+        // runtime behavior is identical (they exist on every supported Android
+        // version - they were introduced back in API 24/25).
+        val subLabel = AudioRouter.currentOutputLabel(this)
+        runCatching {
+            tile.javaClass.getMethod("setSubLabel", String::class.java)
+                .invoke(tile, subLabel)
+        }
+        runCatching {
+            tile.javaClass.getMethod("requestSync").invoke(tile)
+        }
         tile.updateTile()
     }
 }

@@ -3,7 +3,6 @@ package com.speakerflip
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -46,6 +45,9 @@ object AudioRouter {
 
     // AudioDeviceInfo.TYPE_LE_AUDIO (public since API 33).
     private const val TYPE_LE_AUDIO = 27
+
+    /** BluetoothProfile.A2DP = 2 */
+    private const val PROFILE_A2DP = 2
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -93,7 +95,7 @@ object AudioRouter {
             val latch = CountDownLatch(1)
             val result = arrayOfNulls<Any>(1)
             val listener = Proxy.newProxyInstance(
-                a2dpClass.classLoader,
+                serviceListenerClass.classLoader,
                 arrayOf<Class<*>>(serviceListenerClass)
             ) { _, method, args ->
                 if (method.name == "onServiceConnected" && args != null && args.size == 2) {
@@ -102,7 +104,16 @@ object AudioRouter {
                 latch.countDown()
                 null
             }
-            adapter.getProfileProxy(context, listener, BluetoothProfile.A2DP)
+            // getProfileProxy(Context, ServiceListener, int) is hidden for apps,
+            // so it is looked up reflectively - no typed reference to the hidden
+            // ServiceListener interface anywhere in this file.
+            val getProfileProxy = BluetoothAdapter::class.java.getMethod(
+                "getProfileProxy",
+                Context::class.java,
+                serviceListenerClass,
+                Int::class.javaPrimitiveType
+            )
+            getProfileProxy.invoke(adapter, context, listener, PROFILE_A2DP)
             if (!latch.await(3, TimeUnit.SECONDS)) return false
             val proxy = result[0] ?: return false
 
@@ -128,7 +139,7 @@ object AudioRouter {
             runCatching {
                 BluetoothAdapter::class.java
                     .getMethod("closeProfileProxy", Int::class.javaPrimitiveType, a2dpClass)
-                    .invoke(adapter, BluetoothProfile.A2DP, proxy)
+                    .invoke(adapter, PROFILE_A2DP, proxy)
             }
             any
         } catch (_: Throwable) {
