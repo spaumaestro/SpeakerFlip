@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpeakerFlip</string>
+    <string name="tile_label">Speaker audio</string>
+    <string name="tile_speaker">Speaker only</string>
+    <string name="tile_auto">Auto (BT/wired)</string>
+    <string name="current_output">Current output: %1$s</string>
+    <string name="state_speaker">Mode: phone speaker forced</string>
+    <string name="state_auto">Mode: automatic (Bluetooth/wired)</string>
+    <string name="toggle_now">Toggle speaker now</string>
+    <string name="help_text">Add the \"Speaker audio\" tile to your Quick Settings (pull down twice, then edit tiles and drag it in).\n\nTap it once to send media audio to the phone speaker while Bluetooth stays connected. Tap again to go back to Bluetooth/wired.\n\nNo special permissions or ADB commands are required - the app only uses the standard Bluetooth permission.</string>
+</resources>
