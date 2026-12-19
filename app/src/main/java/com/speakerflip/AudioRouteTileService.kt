@@ -27,8 +27,10 @@ class AudioRouteTileService : TileService() {
         val tile = qsTile ?: return
         val forced = AudioRouter.isSpeakerForced(this)
         tile.label = getString(if (forced) R.string.tile_speaker else R.string.tile_auto)
-        tile.subLabel = AudioRouter.currentOutputLabel(this)
         tile.state = if (forced) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        // subLabel/requestSync are API 24+/25+, well above our minSdk anyway.
+        tile.subLabel = AudioRouter.currentOutputLabel(this)
+        tile.requestSync()
         tile.updateTile()
     }
 }

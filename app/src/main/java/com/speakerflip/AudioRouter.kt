@@ -34,6 +34,19 @@ object AudioRouter {
     private const val PREFS = "speakerflip"
     private const val KEY_FORCED = "speaker_forced"
 
+    // BluetoothDevice device-class constants (public since API 31, inlined here
+    // so the code compiles against any SDK and runs fine on older versions).
+    private const val DEVICE_CLASS_UNKNOWN = 0x0000
+    private const val DEVICE_CLASS_AUDIO_VIDEO = 0x0004
+    private const val DEVICE_CLASS_HEADPHONES = 0x0104
+    private const val DEVICE_CLASS_LOUDSPEAKER = 0x0408
+    private const val DEVICE_CLASS_TV = 0x0204
+    private const val DEVICE_CLASS_WEARABLE = 0x0C04
+    private const val DEVICE_CLASS_AUDIO_PLAYER = 0x0804
+
+    // AudioDeviceInfo.TYPE_LE_AUDIO (public since API 33).
+    private const val TYPE_LE_AUDIO = 27
+
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -75,11 +88,13 @@ object AudioRouter {
             // The interface itself is not in the public SDK, so everything on it
             // goes through reflection. getProfileProxy/closeProfileProxy are public.
             val a2dpClass = Class.forName("android.bluetooth.BluetoothA2dp")
+            val serviceListenerClass =
+                Class.forName("android.bluetooth.BluetoothProfile\$ServiceListener")
             val latch = CountDownLatch(1)
             val result = arrayOfNulls<Any>(1)
             val listener = Proxy.newProxyInstance(
                 a2dpClass.classLoader,
-                arrayOf(BluetoothProfile.ServiceListener::class.java)
+                arrayOf<Class<*>>(serviceListenerClass)
             ) { _, method, args ->
                 if (method.name == "onServiceConnected" && args != null && args.size == 2) {
                     result[0] = args[1]
@@ -136,14 +151,13 @@ object AudioRouter {
             } else {
                 // No UUIDs: fall back to the device class.
                 val type = dev.type
-                type == BluetoothDevice.TYPE_UNKNOWN ||
-                    type == BluetoothDevice.TYPE_AUDIO_VIDEO ||
-                    type == BluetoothDevice.TYPE_HEADPHONES ||
-                    type == BluetoothDevice.TYPE_DEVICE_CLASS_HEADPHONES ||
-                    type == BluetoothDevice.TYPE_DEVICE_CLASS_LOUDSPEAKER ||
-                    type == BluetoothDevice.TYPE_DEVICE_CLASS_TV ||
-                    type == BluetoothDevice.TYPE_DEVICE_CLASS_WEARABLE ||
-                    type == BluetoothDevice.TYPE_DEVICE_CLASS_AUDIO_PLAYER
+                type == DEVICE_CLASS_UNKNOWN ||
+                    type == DEVICE_CLASS_AUDIO_VIDEO ||
+                    type == DEVICE_CLASS_HEADPHONES ||
+                    type == DEVICE_CLASS_LOUDSPEAKER ||
+                    type == DEVICE_CLASS_TV ||
+                    type == DEVICE_CLASS_WEARABLE ||
+                    type == DEVICE_CLASS_AUDIO_PLAYER
             }
         } catch (_: Throwable) {
             false
@@ -178,7 +192,7 @@ object AudioRouter {
         val order = intArrayOf(
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
             AudioDeviceInfo.TYPE_BLE_HEADSET,
-            if (Build.VERSION.SDK_INT >= 33) AudioDeviceInfo.TYPE_LE_AUDIO else -999,
+            if (Build.VERSION.SDK_INT >= 33) TYPE_LE_AUDIO else -999,
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_USB_HEADSET,
